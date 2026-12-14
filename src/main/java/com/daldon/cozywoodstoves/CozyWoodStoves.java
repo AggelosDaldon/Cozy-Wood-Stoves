@@ -83,6 +83,8 @@ public class CozyWoodStoves {
     public static class Stove extends HorizontalDirectionalBlock {
         public static final BooleanProperty LIT = BlockStateProperties.LIT;
         public static final IntegerProperty FUEL = IntegerProperty.create("fuel", 0, 8);
+        // Eight fuel units last 45 minutes at 20 TPS.
+        private static final int FUEL_UNIT_BURN_TICKS = 45 * 60 * 20 / 8;
         private static final VoxelShape SMALL = Shapes.or(
             Block.box(2, 3, 3, 14, 14, 13),
             Block.box(3, 0, 4, 5, 3, 6), Block.box(11, 0, 4, 13, 3, 6),
@@ -123,7 +125,7 @@ public class CozyWoodStoves {
                 level.setBlock(pos, state.setValue(LIT, true).setValue(FUEL,
                     Math.min(8, state.getValue(FUEL) + amount)), 3);
                 if (!wasLit) {
-                    level.scheduleTick(pos, this, 200);
+                    level.scheduleTick(pos, this, FUEL_UNIT_BURN_TICKS);
                     level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.65F, 0.95F);
                 }
                 if (!player.getAbilities().instabuild) held.shrink(1);
@@ -136,7 +138,7 @@ public class CozyWoodStoves {
             if (fuel <= 0) level.setBlock(pos, state.setValue(LIT, false).setValue(FUEL, 0), 3);
             else {
                 level.setBlock(pos, state.setValue(FUEL, fuel), 3);
-                level.scheduleTick(pos, this, 200);
+                level.scheduleTick(pos, this, FUEL_UNIT_BURN_TICKS);
             }
         }
         @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
