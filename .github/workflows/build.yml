@@ -1,24 +1,52 @@
-name: Build Forge Mod
+name: Build CozyWoodStoves v52 (45 minutes)
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  pull_request:
-  workflow_dispatch:
+    paths:
+      - 'v52/base.jar'
+      - 'v52/BurnTimePatch.java'
+      - '.github/workflows/build.yml'
 jobs:
-  build:
+  patch-v52:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require exact v52 base
+        id: base
+        shell: bash
+        run: |
+          if [ ! -f v52/base.jar ]; then
+            echo "Missing v52/base.jar. Upload the original v52 Fixed JAR to that path." >> "$GITHUB_STEP_SUMMARY"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "e4f8e72b84e25b2a6b2854b1c09665852bf2a9f71c8dbb27d601d812bd9961f4  v52/base.jar" | sha256sum --check
+          echo "available=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
+        if: steps.base.outputs.available == 'true'
         with:
           distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.8'
-      - run: gradle build --no-daemon --stacktrace
+          java-version: '21'
+      - name: Patch the existing compiled Forge mod
+        if: steps.base.outputs.available == 'true'
+        run: |
+          mkdir -p build/libs
+          java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED --add-exports java.base/jdk.internal.org.objectweb.asm.tree=ALL-UNNAMED v52/BurnTimePatch.java v52/base.jar build/libs/CozyWoodStoves_v52_45min.jar
+      - name: Verify preserved files
+        if: steps.base.outputs.available == 'true'
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('v52/base.jar') as a, zipfile.ZipFile('build/libs/CozyWoodStoves_v52_45min.jar') as b:
+              assert a.namelist() == b.namelist()
+              assert b.testzip() is None
+              changed = {n for n in a.namelist() if a.read(n) != b.read(n)}
+              prefix = 'io/github/samispoggers/functional_stoves/block/entity/'
+              assert changed == {prefix + 'AbstractStoveBlockEntity.class', prefix + 'LargeStoveBlockEntity.class'}, changed
+          PY
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: steps.base.outputs.available == 'true'
         with:
-          name: cozy-wood-stoves-dev
-          path: build/libs/*.jar
+          name: cozywoodstoves-v52-45min
+          path: build/libs/CozyWoodStoves_v52_45min.jar
