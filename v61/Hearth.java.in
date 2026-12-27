@@ -1,0 +1,65 @@
+public final class Hearth {
+ static boolean tall(Block b){return b==ModBlocks.TALL_FIREPLACE.get()||b==ModBlocks.TALL_FIREPLACE_GLASS.get();}
+ public static boolean open(Block b){return b==ModBlocks.FIREPLACE.get()||b==ModBlocks.TALL_FIREPLACE.get();}
+ static void say(Player p,String message){p.m_5661_(Component.m_237113_(message),true);}
+ static void save(AbstractStoveBlockEntity be){be.m_6596_();be.syncToClient();}
+ static void put(CompoundTag t,BlockPos p){
+  t.m_128405_("CwsX",p.m_123341_());t.m_128405_("CwsY",p.m_123342_());t.m_128405_("CwsZ",p.m_123343_());
+ }
+ static BlockPos read(CompoundTag t){return new BlockPos(t.m_128451_("CwsX"),t.m_128451_("CwsY"),t.m_128451_("CwsZ"));}
+ static double sq(double x){return x*x;}
+ public static void click(PlayerInteractEvent.RightClickBlock e){
+  Player player=e.getEntity();ItemStack stack=e.getItemStack();Item it=stack.m_41720_();
+  boolean tool=it==ModItems.PIPING_TOOL.get();
+  if(!tool&&(!(it instanceof BlockItem)||!player.m_6144_()))return;
+  Level level=e.getLevel();BlockPos pos=e.getPos();BlockState state=level.m_8055_(pos);Block block=state.m_60734_();
+  boolean outlet=block instanceof RoofChimneyBlock, frame=block instanceof Surround;
+  if(tool){
+   if(!outlet&&!(block instanceof AbstractStoveBlock))return;
+  }else if((!frame&&!tall(block))||e.getFace()==Direction.UP||((BlockItem)it).m_40614_() instanceof Surround)return;
+  e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+  if(level.f_46443_||!player.m_150110_().f_35938_)return;
+  if(!tool){
+   Block material=((BlockItem)it).m_40614_();
+   if(material instanceof EntityBlock||material instanceof AbstractStoveBlock||!material.m_49966_().m_60815_()||!material.m_49966_().m_60838_(level,pos)){say(player,"Choose a full solid building block");return;}
+   if(frame)pos=pos.m_121945_(((Direction)state.m_61143_(AbstractStoveBlock.FACING)).m_122424_());
+   if(level.m_7702_(pos) instanceof AbstractStoveBlockEntity be){
+    be.getPersistentData().m_128359_(frame?"FrameSkin":"BodySkin",ForgeRegistries.BLOCKS.getKey(material).toString());save(be);
+   }
+   return;
+  }
+  CompoundTag tag=stack.m_41784_();
+  String dim=level.m_46472_().m_135782_().toString();
+  if(player.m_6144_()){
+   tag.m_128473_("CwsDim");
+   if(!outlet){
+    AbstractStoveBlockEntity be=((AbstractStoveBlock)block).getPrimaryBlockEntity(level,pos,state);
+    if(be!=null){be.getPersistentData().m_128473_("CwsX");save(be);}
+   }
+   say(player,outlet?"Selection cleared":"Hidden piping removed");return;
+  }
+  if(!dim.equals(tag.m_128461_("CwsDim"))||tag.m_128451_("CwsOutlet")== (outlet?1:0)){
+   put(tag,pos);tag.m_128359_("CwsDim",dim);tag.m_128405_("CwsOutlet",outlet?1:0);
+   say(player,outlet?"Select a stove or fireplace":"Select an outlet");return;
+  }
+  BlockPos first=read(tag);tag.m_128473_("CwsDim");
+  if(sq(first.m_123341_()-pos.m_123341_())+sq(first.m_123342_()-pos.m_123342_())+sq(first.m_123343_()-pos.m_123343_())>4096||!level.m_46805_(first)){
+   say(player,"Keep both ends loaded within 64 blocks");return;
+  }
+  BlockPos source=outlet?first:pos,end=outlet?pos:first;
+  BlockState src=level.m_8055_(source);
+  if(src.m_60734_() instanceof AbstractStoveBlock stove&&level.m_8055_(end).m_60734_() instanceof RoofChimneyBlock){
+   AbstractStoveBlockEntity be=stove.getPrimaryBlockEntity(level,source,src);
+   if(be!=null){put(be.getPersistentData(),end);save(be);say(player,"Hidden piping installed");return;}
+  }
+  say(player,"Select both ends again");
+ }
+ public static void smoke(Level l,AbstractStoveBlockEntity be){
+  if(!(l instanceof ServerLevel server)||l.m_46467_()%8!=0)return;
+  if(!(be instanceof LargeStoveBlockEntity big?big.isLeftLit()||big.isRightLit():be.isLit()))return;
+  CompoundTag tag=be.getPersistentData();if(!tag.m_128441_("CwsX"))return;
+  BlockPos p=read(tag);if(!l.m_46805_(p))return;
+  if(!(l.m_8055_(p).m_60734_() instanceof RoofChimneyBlock)){tag.m_128473_("CwsX");save(be);return;}
+  server.m_8767_(ParticleTypes.f_123777_,p.m_123341_()+.5,p.m_123342_()+1.01,p.m_123343_()+.5,1,.08,.04,.08,.012);
+ }
+}

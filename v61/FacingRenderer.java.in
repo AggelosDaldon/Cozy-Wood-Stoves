@@ -1,0 +1,136 @@
+public final class FacingRenderer implements BlockEntityRenderer {
+ // Model identity invalidates the cache on resource reload; values never retain model instances.
+ private final java.util.WeakHashMap<BakedModel,java.util.Map<Key,java.util.List<BakedQuad>>> cache=new java.util.WeakHashMap<>();
+ private record Key(BlockState material,Direction facing,boolean frame,boolean left,boolean right){}
+ public static void register(EntityRenderersEvent.RegisterRenderers e){
+  e.registerBlockEntityRenderer((BlockEntityType)ModBlockEntities.SMALL_STOVE.get(),ctx->new FacingRenderer());
+ }
+ public void m_6922_(BlockEntity be,float t,PoseStack p,MultiBufferSource b,int l,int o){
+  BlockState s=be.m_58900_();
+  if(!Hearth.tall(s.m_60734_())||be.m_58904_()==null)return;
+  Direction d=(Direction)s.m_61143_(AbstractStoveBlock.FACING);
+  boolean left=Boolean.TRUE.equals(s.m_61143_(ConnectedFireplaceBlock.JOIN_LEFT));
+  boolean right=Boolean.TRUE.equals(s.m_61143_(ConnectedFireplaceBlock.JOIN_RIGHT));
+  CompoundTag tag=be.getPersistentData();
+  Minecraft mc=Minecraft.m_91087_();
+  for(int i=0;i<2;i++){
+   String name=tag.m_128461_(i==0?"BodySkin":"FrameSkin");
+   if(name.isEmpty()||i==1&&!(be.m_58904_().m_8055_(be.m_58899_().m_121945_(d)).m_60734_() instanceof Surround))continue;
+   Block skin=(Block)ForgeRegistries.BLOCKS.getValue(new ResourceLocation(name));
+   if(skin==null||skin instanceof EntityBlock)continue;
+   BlockState mat=skin.m_49966_();
+   if(mat.m_60795_())continue;
+   BakedModel model=mc.m_91289_().m_110910_(mat);
+   Key key=new Key(mat,d,i==1,left,right);
+   java.util.List<BakedQuad> quads=cache.computeIfAbsent(model,m->new java.util.HashMap<>()).computeIfAbsent(key,k->build(model,k));
+   VertexConsumer consumer=b.getBuffer(Sheets.m_110790_());
+   for(BakedQuad q:quads){
+    int color=q.m_111304_()?mc.m_91298_().m_92577_(mat,be.m_58904_(),be.m_58899_(),q.m_111305_()):0xffffff;
+    Direction face=q.m_111306_();
+    float shade=face==Direction.DOWN?.5f:face==Direction.UP?1f:face==Direction.NORTH||face==Direction.SOUTH?.8f:.6f;
+    if(!q.m_111307_())shade=1;
+    consumer.m_85987_(p.m_85850_(),q,((color>>16)&255)/255f*shade,((color>>8)&255)/255f*shade,(color&255)/255f*shade,l,o);
+   }
+  }
+ }
+ static int axis(Direction d){return d==Direction.WEST||d==Direction.EAST?0:d==Direction.DOWN||d==Direction.UP?1:2;}
+ static boolean positive(Direction d){return d==Direction.EAST||d==Direction.UP||d==Direction.SOUTH;}
+ static int first(int n){return n==0?1:0;}
+ static int second(int n){return n==2?1:2;}
+ static float f(int[] a,int i){return Float.intBitsToFloat(a[i]);}
+ static void set(int[] a,int i,double f){a[i]=Float.floatToRawIntBits((float)f);}
+ static java.util.List<BakedQuad> build(BakedModel model,Key k){
+  java.util.EnumMap<Direction,java.util.List<BakedQuad>> source=new java.util.EnumMap<>(Direction.class);
+  java.util.List<BakedQuad> unculled=model.m_213637_(k.material(),null,RandomSource.m_216335_(42));
+  for(Direction d:Direction.values()){
+   java.util.List<BakedQuad> face=new java.util.ArrayList<>();
+   for(BakedQuad q:model.m_213637_(k.material(),d,RandomSource.m_216335_(42)))if(full(q,d))face.add(q);
+   for(BakedQuad q:unculled)if(full(q,d))face.add(q);
+   if(face.isEmpty())face.add(fallback(model.m_6160_(),d));
+   source.put(d,face);
+  }
+  java.util.List<BakedQuad> out=new java.util.ArrayList<>();
+  double z=k.frame()?-6:0,Z=k.frame()?0:16;
+  box(out,source,k.facing(),0,0,z,16,2.2,Z);
+  box(out,source,k.facing(),0,21,z,16,24,Z);
+  // Frame surrounds the opening; connected hearths keep their shared sides open.
+  if(k.frame()){
+   box(out,source,k.facing(),0,2.2,z,2,21,Z);
+   box(out,source,k.facing(),14,2.2,z,16,21,Z);
+  }else{
+   if(!k.left()){
+    box(out,source,k.facing(),0,2.2,0,1.5,21,16);
+    box(out,source,k.facing(),1.5,2.2,.1,2.2,21,1.6);
+   }
+   if(!k.right()){
+    box(out,source,k.facing(),14.5,2.2,0,16,21,16);
+    box(out,source,k.facing(),13.8,2.2,.1,14.5,21,1.6);
+   }
+   box(out,source,k.facing(),k.left()?0:1.5,2.2,13.8,k.right()?16:14.5,21,16);
+  }
+  return java.util.List.copyOf(out);
+ }
+ static boolean full(BakedQuad q,Direction d){
+  if(q.m_111306_()!=d)return false;
+  int[] v=q.m_111303_();int n=axis(d),a=first(n),b=second(n),stride=v.length/4,mask=0;
+  if(stride<8)return false;
+  for(int i=0;i<4;i++){
+   int j=i*stride;float x=f(v,j+a),y=f(v,j+b);
+   if(Math.abs(f(v,j+n)-(positive(d)?1:0))>.002||Math.min(Math.abs(x),Math.abs(x-1))>.002||Math.min(Math.abs(y),Math.abs(y-1))>.002)return false;
+   int corner=(x>.5?1:0)|(y>.5?2:0);mask|=1<<corner;
+  }
+  return mask==15;
+ }
+ // Particle sprite fallback for old/non-standard material models. Still repeats at 1:1 scale.
+ static BakedQuad fallback(TextureAtlasSprite sprite,Direction d){
+  int n=axis(d),a=first(n),b=second(n);int[] v=new int[32];
+  // Increasing a then b has normal +X, -Y or +Z, respectively.
+  boolean reverse=(n!=1)!=positive(d);
+  int[] order=reverse?new int[]{0,2,3,1}:new int[]{0,1,3,2};
+  for(int i=0;i<4;i++){
+   int c=order[i],j=i*8;double u=(c&1),w=(c>>1);
+   set(v,j+n,positive(d)?1:0);set(v,j+a,u);set(v,j+b,w);
+   v[j+3]=-1;set(v,j+4,sprite.m_118367_(u*16));set(v,j+5,sprite.m_118393_((1-w)*16));
+   v[j+7]=(positive(d)?127:129)<<(8*n);
+  }
+  return new BakedQuad(v,-1,d,sprite,true);
+ }
+ static void box(java.util.List<BakedQuad> out,java.util.Map<Direction,java.util.List<BakedQuad>> source,Direction dir,double x,double y,double z,double X,double Y,double Z){
+  double a=x,c=z,A=X,C=Z;
+  if(dir==Direction.SOUTH){a=16-X;A=16-x;c=16-Z;C=16-z;}
+  if(dir==Direction.EAST){a=16-Z;A=16-z;c=x;C=X;}
+  if(dir==Direction.WEST){a=z;A=Z;c=16-X;C=16-x;}
+  double[] lo={a/16,y/16,c/16},hi={A/16,Y/16,C/16};
+  for(Direction face:Direction.values()){
+   int n=axis(face),u=first(n),v=second(n);
+   double plane=positive(face)?hi[n]+.00018:lo[n]-.00018;
+   // Split each face at whole-block boundaries. Each tile samples just its own
+   // subrectangle of the source quad, never the entire image squeezed into it.
+   for(double u0=lo[u];u0<hi[u]-1e-8;){
+    double u1=Math.min(hi[u],Math.floor(u0+1e-8)+1);
+    for(double v0=lo[v];v0<hi[v]-1e-8;){
+     double v1=Math.min(hi[v],Math.floor(v0+1e-8)+1);
+     for(BakedQuad q:source.get(face))out.add(crop(q,n,u,v,plane,u0,u1,v0,v1));
+     v0=v1;
+    }
+    u0=u1;
+   }
+  }
+ }
+ static BakedQuad crop(BakedQuad q,int n,int a,int b,double plane,double u0,double u1,double v0,double v1){
+  int[] src=q.m_111303_(),data=src.clone();int stride=src.length/4;
+  double[] us=new double[4],vs=new double[4];
+  for(int i=0;i<4;i++){
+   int j=i*stride,corner=(f(src,j+a)>.5?1:0)|(f(src,j+b)>.5?2:0);
+   us[corner]=f(src,j+4);vs[corner]=f(src,j+5);
+  }
+  double ub=Math.floor(u0+1e-8),vb=Math.floor(v0+1e-8);
+  for(int i=0;i<4;i++){
+   int j=i*stride;double x=f(src,j+a)>.5?u1:u0,y=f(src,j+b)>.5?v1:v0;
+   set(data,j+n,plane);set(data,j+a,x);set(data,j+b,y);
+   set(data,j+4,sample(us,x-ub,y-vb));set(data,j+5,sample(vs,x-ub,y-vb));
+  }
+  return new BakedQuad(data,q.m_111305_(),q.m_111306_(),q.m_173410_(),q.m_111307_());
+ }
+ static double sample(double[] c,double x,double y){return c[0]*(1-x)*(1-y)+c[1]*x*(1-y)+c[2]*(1-x)*y+c[3]*x*y;}
+}

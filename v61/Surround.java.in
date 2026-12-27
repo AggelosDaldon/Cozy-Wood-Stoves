@@ -1,0 +1,25 @@
+public final class Surround extends Block {
+ public Surround(BlockBehaviour.Properties p){super(p);}
+ protected void m_7926_(StateDefinition.Builder b){b.m_61104_(AbstractStoveBlock.FACING);}
+ static boolean fits(BlockState s,Direction d){return Hearth.tall(s.m_60734_())&&s.m_61143_(AbstractStoveBlock.FACING)==d;}
+ public BlockState m_5573_(BlockPlaceContext ctx){
+  if(!TallFireplace.clearance(ctx))return null;
+  Direction d=ctx.m_43719_();
+  BlockState s=ctx.m_43725_().m_8055_(ctx.m_8083_().m_121945_(d.m_122424_()));
+  return fits(s,d)?(BlockState)m_49966_().m_61124_(AbstractStoveBlock.FACING,d):null;
+ }
+ public BlockState m_7417_(BlockState s,Direction d,BlockState neighbor,LevelAccessor level,BlockPos pos,BlockPos p){
+  Direction front=(Direction)s.m_61143_(AbstractStoveBlock.FACING);
+  return d==front.m_122424_()&&!fits(neighbor,front)?Blocks.f_50016_.m_49966_():s;
+ }
+ static VoxelShape box(Direction d,int x,int y,int X,int Y){
+  if(d==Direction.NORTH)return m_49796_(x,y,10,X,Y,16);
+  if(d==Direction.SOUTH)return m_49796_(x,y,0,X,Y,6);
+  if(d==Direction.WEST)return m_49796_(10,y,x,16,Y,X);
+  return m_49796_(0,y,x,6,Y,X);
+ }
+ public VoxelShape m_5940_(BlockState s,BlockGetter g,BlockPos p,CollisionContext ctx){
+  Direction d=(Direction)s.m_61143_(AbstractStoveBlock.FACING);
+  return Shapes.m_83110_(Shapes.m_83110_(box(d,0,2,2,21),box(d,14,2,16,21)),Shapes.m_83110_(box(d,0,0,16,2),box(d,0,21,16,24)));
+ }
+}
