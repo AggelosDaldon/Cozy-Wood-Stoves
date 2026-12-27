@@ -1,0 +1,36 @@
+public final class MantelRenderer implements BlockEntityRenderer {
+ private record Key(BlockState mat,Direction facing,boolean tall,boolean frame){}
+ private final java.util.WeakHashMap<BakedModel,java.util.Map<Key,java.util.List<BakedQuad>>> cache=new java.util.WeakHashMap<>();
+ public static void register(EntityRenderersEvent.RegisterRenderers e){
+  e.registerBlockEntityRenderer((BlockEntityType)ModBlockEntities.FIREPLACE_MANTEL.get(),ctx->new MantelRenderer());
+ }
+ public void m_6922_(BlockEntity raw,float t,PoseStack p,MultiBufferSource b,int l,int o){
+  if(!(raw instanceof MantelEntity be)||be.m_58904_()==null)return;
+  Block skin=null;
+  try{skin=(Block)ForgeRegistries.BLOCKS.getValue(new ResourceLocation(be.skin()));}catch(IllegalArgumentException ex){}
+  if(skin==null||skin instanceof MantelBlock||skin.m_49966_().m_60795_())skin=(Block)ForgeRegistries.BLOCKS.getValue(new ResourceLocation(MantelEntity.DEFAULT));
+  if(skin==null)return;
+  BlockState mat=skin.m_49966_(),s=be.m_58900_();
+  Minecraft mc=Minecraft.m_91087_();BakedModel model=mc.m_91289_().m_110910_(mat);
+  Key k=new Key(mat,MantelBlock.facing(s),MantelBlock.flag(s,MantelBlock.TALL),MantelBlock.flag(s,MantelBlock.FRAME));
+  java.util.List<BakedQuad> quads=cache.computeIfAbsent(model,m->new java.util.HashMap<>()).computeIfAbsent(k,key->{
+   java.util.Map<Direction,java.util.List<BakedQuad>> source=FacingRenderer.source(model,mat);
+   java.util.List<BakedQuad> q=new java.util.ArrayList<>();
+   // A seamless single plate; shared geometry is exactly three pixels high.
+   double[][] pieces=MantelBlock.pieces(key.tall(),key.frame());
+   double[] a=pieces[0],z=pieces[pieces.length-1];
+   FacingRenderer.box(q,source,key.facing(),a[0],a[1],a[2],z[3],z[4],z[5]);
+   return java.util.List.copyOf(q);
+  });
+  // Opaque/cutout material faces keep their natural texture size. Transparent
+  // material uses the translucent block atlas sheet and has no solid model below.
+  VertexConsumer consumer=b.m_6299_(mat.m_60815_()?Sheets.m_110790_():Sheets.m_110792_());
+  for(BakedQuad q:quads){
+   int color=q.m_111304_()?mc.m_91298_().m_92577_(mat,be.m_58904_(),be.m_58899_(),q.m_111305_()):0xffffff;
+   Direction face=q.m_111306_();
+   float shade=face==Direction.DOWN?.5f:face==Direction.UP?1f:face==Direction.NORTH||face==Direction.SOUTH?.8f:.6f;
+   if(!q.m_111307_())shade=1;
+   consumer.m_85987_(p.m_85850_(),q,((color>>16)&255)/255f*shade,((color>>8)&255)/255f*shade,(color&255)/255f*shade,l,o);
+  }
+ }
+}

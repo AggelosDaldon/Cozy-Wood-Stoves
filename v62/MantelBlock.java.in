@@ -1,0 +1,55 @@
+public final class MantelBlock extends BaseEntityBlock {
+ public static final BooleanProperty TALL=BooleanProperty.m_61465_("tall");
+ public static final BooleanProperty FRAME=BooleanProperty.m_61465_("frame");
+ public MantelBlock(BlockBehaviour.Properties p){
+  super(p);
+  m_49959_((BlockState)((BlockState)((BlockState)m_49966_().m_61124_(AbstractStoveBlock.FACING,Direction.NORTH)).m_61124_(TALL,false)).m_61124_(FRAME,false));
+ }
+ public BlockEntity m_142194_(BlockPos pos,BlockState state){return new MantelEntity(pos,state);}
+ public RenderShape m_7514_(BlockState s){return RenderShape.INVISIBLE;}
+ protected void m_7926_(StateDefinition.Builder b){b.m_61104_(AbstractStoveBlock.FACING,TALL,FRAME);}
+ static boolean support(BlockState s){return s.m_60734_() instanceof ConnectedFireplaceBlock||s.m_60734_() instanceof Surround;}
+ static boolean tall(BlockState s){return s.m_60734_() instanceof TallFireplace||s.m_60734_() instanceof Surround;}
+ static boolean frame(BlockState s){return s.m_60734_() instanceof Surround;}
+ static Direction facing(BlockState s){return (Direction)s.m_61143_(AbstractStoveBlock.FACING);}
+ static boolean flag(BlockState s,BooleanProperty p){return Boolean.TRUE.equals(s.m_61143_(p));}
+ static boolean fits(BlockState s,BlockState below){
+  return support(below)&&flag(s,TALL)==tall(below)&&flag(s,FRAME)==frame(below)&&facing(s)==facing(below);
+ }
+ public BlockState m_5573_(BlockPlaceContext ctx){
+  BlockState below=ctx.m_43725_().m_8055_(ctx.m_8083_().m_121945_(Direction.DOWN));
+  if(!support(below))return null;
+  return (BlockState)((BlockState)((BlockState)m_49966_().m_61124_(AbstractStoveBlock.FACING,facing(below))).m_61124_(TALL,tall(below))).m_61124_(FRAME,frame(below));
+ }
+ public boolean m_7898_(BlockState s,LevelReader g,BlockPos p){return fits(s,g.m_8055_(p.m_121945_(Direction.DOWN)));}
+ public BlockState m_7417_(BlockState s,Direction d,BlockState neighbor,LevelAccessor level,BlockPos pos,BlockPos p){
+  return d==Direction.DOWN&&!fits(s,neighbor)?Blocks.f_50016_.m_49966_():s;
+ }
+ // Shared collision and visual geometry. Unit is a sixteenth of a block.
+ // The lower plinth touches the original roof at y=16 or y=24. The 3-pixel
+ // slab never intrudes into the neighboring block, even when rotated/paired.
+ static double[][] pieces(boolean tall,boolean frame){
+  double y=tall?8:0,z=frame?10:0;
+  return new double[][]{{0,y,z,16,y+3,16}};
+ }
+ private static final java.util.Map<Integer,VoxelShape> SHAPES=new java.util.HashMap<>();
+ public VoxelShape m_5940_(BlockState s,BlockGetter g,BlockPos p,CollisionContext ctx){
+  Direction d=facing(s);boolean tall=flag(s,TALL),frame=flag(s,FRAME);int key=d.ordinal()*4+(tall?1:0)+(frame?2:0);
+  synchronized(SHAPES){return SHAPES.computeIfAbsent(key,i->{
+   double[][] a=pieces(tall,frame);
+   VoxelShape v=TallFireplace.rotated(d,a[0][0],a[0][1],a[0][2],a[0][3],a[0][4],a[0][5]);
+   for(int j=1;j<a.length;j++){double[] b=a[j];v=Shapes.m_83110_(v,TallFireplace.rotated(d,b[0],b[1],b[2],b[3],b[4],b[5]));}
+   return v;
+  });}
+ }
+ static boolean skinClick(PlayerInteractEvent.RightClickBlock e,Block block){
+  if(!(block instanceof MantelBlock)||!e.getEntity().m_6144_()||!(e.getItemStack().m_41720_() instanceof BlockItem bi)||bi.m_40614_() instanceof MantelBlock)return false;
+  e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+  if(e.getLevel().f_46443_||!e.getEntity().m_150110_().f_35938_)return true;
+  if(e.getLevel().m_7702_(e.getPos()) instanceof MantelEntity be){
+   ResourceLocation id=ForgeRegistries.BLOCKS.getKey(bi.m_40614_());
+   if(id!=null)Hearth.paintMantels(e.getLevel(),e.getPos(),id.toString());
+  }
+  return true;
+ }
+}

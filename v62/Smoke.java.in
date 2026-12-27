@@ -1,0 +1,55 @@
+public final class Smoke {
+ static int stage(BlockState state){
+  Block b=state.m_60734_();
+  if(b instanceof AbstractStoveBlock){
+   if(!Boolean.TRUE.equals(state.m_61143_(AbstractStoveBlock.LIT)))return 0;
+   return Math.max(1,Math.min(2,((Integer)state.m_61143_(AbstractStoveBlock.FIRE_STAGE)).intValue()));
+  }
+  if(b==Blocks.f_50683_||b==Blocks.f_50684_)return Boolean.TRUE.equals(state.m_61143_(BlockStateProperties.f_61443_))?2:0;
+  return 0;
+ }
+ static int stage(AbstractStoveBlockEntity be){
+  if(be instanceof LargeStoveBlockEntity big){
+   int l=big.isLeftLit()?(big.getLeftFuelTicks()>4500?2:1):0;
+   int r=big.isRightLit()?(big.getRightFuelTicks()>4500?2:1):0;
+   return Math.max(l,r);
+  }
+  return be.isLit()?Math.max(1,stage(be.m_58900_())):0;
+ }
+ public static int interval(int stage){return stage>=2?4:14;}
+ public static int amount(int stage){return stage>=2?2:stage==1?1:0;}
+ public static double velocity(int stage){return stage>=2?.14:.075;}
+ static SimpleParticleType particle(int stage){return stage>=2?ParticleTypes.f_123778_:ParticleTypes.f_123777_;}
+ public static void server(ServerLevel l,BlockPos p,int stage){
+  java.util.concurrent.ThreadLocalRandom r=java.util.concurrent.ThreadLocalRandom.current();
+  for(int i=0;i<amount(stage);i++){
+   // count=0 creates a directed particle (velocity components, not Gaussian spread).
+   l.m_8767_(particle(stage),p.m_123341_()+.5+(r.nextDouble()-.5)*.16,p.m_123342_()+1.015,p.m_123343_()+.5+(r.nextDouble()-.5)*.16,0,(r.nextDouble()-.5)*.014,velocity(stage)+(r.nextDouble()*.025),(r.nextDouble()-.5)*.014,1);
+  }
+ }
+ // Trace the same straight/elbow route as the previous roof chimney, bounded
+ // to loaded blocks and 64 segments. Mantel plates can pass a vertical flue.
+ static int trace(Level l,BlockPos p,Direction d){
+  if(d==null)d=Direction.DOWN;
+  for(int i=0;i<64;i++){
+   p=p.m_121945_(d);if(!l.m_46805_(p))return 0;
+   BlockState s=l.m_8055_(p);Block b=s.m_60734_();
+   if(b instanceof AbstractStoveBlock||b==Blocks.f_50683_||b==Blocks.f_50684_)return d==Direction.DOWN?stage(s):0;
+   if(b instanceof MantelBlock){if(d!=Direction.DOWN||MantelBlock.flag(s,MantelBlock.FRAME))return 0;continue;}
+   if(b instanceof ChimneyPipeBlock){if(s.m_61143_(ChimneyPipeBlock.AXIS)!=d.m_122434_())return 0;continue;}
+   if(b instanceof ChimneyElbowBlock){
+    Direction f=(Direction)s.m_61143_(ChimneyElbowBlock.FACING);
+    Direction v=Boolean.TRUE.equals(s.m_61143_(ChimneyElbowBlock.ELBOW_UP))?Direction.UP:Direction.DOWN;
+    Direction in=d.m_122424_();if(in==f)d=v;else if(in==v)d=f;else return 0;
+    continue;
+   }
+   return 0;
+  }
+  return 0;
+ }
+ public static void animate(Level l,BlockPos p,Direction d,RandomSource random){
+  int stage=trace(l,p,d);
+  if(stage==0||stage==1&&random.m_188503_(3)!=0)return;
+  for(int i=0;i<amount(stage);i++)l.m_7106_(particle(stage),p.m_123341_()+.5+(random.m_188500_()-.5)*.16,p.m_123342_()+1.015,p.m_123343_()+.5+(random.m_188500_()-.5)*.16,(random.m_188500_()-.5)*.014,velocity(stage)+random.m_188500_()*.025,(random.m_188500_()-.5)*.014);
+ }
+}

@@ -1,0 +1,16 @@
+public final class MantelEntity extends BlockEntity {
+ public static final String DEFAULT="minecraft:stone_bricks";
+ private String skin=DEFAULT;
+ public MantelEntity(BlockPos pos,BlockState state){super((BlockEntityType)ModBlockEntities.FIREPLACE_MANTEL.get(),pos,state);}
+ public String skin(){return skin;}
+ public void setSkin(String id){
+  if(id.equals(skin))return;
+  skin=id;m_6596_();
+  Level level=m_58904_();
+  if(level!=null&&!level.f_46443_)level.m_7260_(m_58899_(),m_58900_(),m_58900_(),3);
+ }
+ protected void m_183515_(CompoundTag t){super.m_183515_(t);t.m_128359_("MantelSkin",skin);}
+ public void m_142466_(CompoundTag t){super.m_142466_(t);String s=t.m_128461_("MantelSkin");skin=s.isEmpty()?DEFAULT:s;}
+ public CompoundTag m_5995_(){return m_187482_();}
+ public Packet m_58483_(){return ClientboundBlockEntityDataPacket.m_195640_(this);}
+}

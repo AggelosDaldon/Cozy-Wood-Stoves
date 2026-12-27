@@ -1,0 +1,28 @@
+public final class TallFireplace extends ConnectedFireplaceBlock {
+ public TallFireplace(BlockBehaviour.Properties p){super(p);}
+ public BlockState m_5573_(BlockPlaceContext ctx){
+  return clearance(ctx)?super.m_5573_(ctx):null;
+ }
+ static boolean clearance(BlockPlaceContext ctx){
+  return ctx.m_43725_().m_8055_(ctx.m_8083_().m_121945_(Direction.UP)).m_60795_();
+ }
+ static VoxelShape rotated(Direction d,double x,double y,double z,double X,double Y,double Z){
+  if(d==Direction.SOUTH)return m_49796_(16-X,y,16-Z,16-x,Y,16-z);
+  if(d==Direction.EAST)return m_49796_(16-Z,y,x,16-z,Y,X);
+  if(d==Direction.WEST)return m_49796_(z,y,16-X,Z,Y,16-x);
+  return m_49796_(x,y,z,X,Y,Z);
+ }
+ private static final java.util.Map<Integer,VoxelShape> SHAPES=new java.util.HashMap<>();
+ public VoxelShape m_5940_(BlockState s,BlockGetter g,BlockPos p,CollisionContext ctx){
+  Direction d=(Direction)s.m_61143_(AbstractStoveBlock.FACING);
+  boolean left=Boolean.TRUE.equals(s.m_61143_(JOIN_LEFT)),right=Boolean.TRUE.equals(s.m_61143_(JOIN_RIGHT));
+  int k=d.ordinal()*4+(left?1:0)+(right?2:0);
+  synchronized(SHAPES){return SHAPES.computeIfAbsent(k,i->{
+   VoxelShape shape=Shapes.m_83110_(m_49796_(0,0,0,16,2.2,16),m_49796_(0,21,0,16,24,16));
+   shape=Shapes.m_83110_(shape,rotated(d,left?0:1.5,2.2,13.8,right?16:14.5,21,16));
+   if(!left)shape=Shapes.m_83110_(shape,rotated(d,0,2.2,0,2.2,21,16));
+   if(!right)shape=Shapes.m_83110_(shape,rotated(d,13.8,2.2,0,16,21,16));
+   return shape;
+  });}
+ }
+}

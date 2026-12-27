@@ -1,0 +1,109 @@
+public final class Hearth {
+ static boolean tall(Block b){return b==ModBlocks.TALL_FIREPLACE.get()||b==ModBlocks.TALL_FIREPLACE_GLASS.get();}
+ public static boolean open(Block b){return b==ModBlocks.FIREPLACE.get()||b==ModBlocks.TALL_FIREPLACE.get();}
+ static void say(Player p,String message){p.m_5661_(Component.m_237113_(message),true);}
+ static void save(AbstractStoveBlockEntity be){be.m_6596_();be.syncToClient();}
+ static void put(CompoundTag t,BlockPos p){
+  t.m_128405_("CwsX",p.m_123341_());t.m_128405_("CwsY",p.m_123342_());t.m_128405_("CwsZ",p.m_123343_());
+ }
+ static BlockPos read(CompoundTag t){return new BlockPos(t.m_128451_("CwsX"),t.m_128451_("CwsY"),t.m_128451_("CwsZ"));}
+ static double sq(double x){return x*x;}
+ public static void click(PlayerInteractEvent.RightClickBlock e){
+  Player player=e.getEntity();ItemStack stack=e.getItemStack();Item it=stack.m_41720_();
+  boolean tool=it==ModItems.PIPING_TOOL.get();
+  if(!tool&&(!(it instanceof BlockItem)||!player.m_6144_()))return;
+  Level level=e.getLevel();BlockPos pos=e.getPos();BlockState state=level.m_8055_(pos);Block block=state.m_60734_();
+  if(MantelBlock.skinClick(e,block))return;
+  if(it instanceof MantelItem)return;
+  boolean outlet=block instanceof RoofChimneyBlock, frame=block instanceof Surround;
+  if(tool){
+   if(!outlet&&!(block instanceof AbstractStoveBlock))return;
+  }else if((!frame&&!tall(block))||e.getFace()==Direction.UP||((BlockItem)it).m_40614_() instanceof Surround)return;
+  e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+  if(level.f_46443_||!player.m_150110_().f_35938_)return;
+  if(!tool){
+   Block material=((BlockItem)it).m_40614_();
+   if(material instanceof EntityBlock||material instanceof AbstractStoveBlock||!material.m_49966_().m_60815_()||!material.m_49966_().m_60838_(level,pos)){say(player,"Choose a full solid building block");return;}
+   if(frame)pos=pos.m_121945_(((Direction)state.m_61143_(AbstractStoveBlock.FACING)).m_122424_());
+   ResourceLocation id=ForgeRegistries.BLOCKS.getKey(material);
+   if(id!=null)paintHearths(level,pos,frame,id.toString());
+   return;
+  }
+  CompoundTag tag=stack.m_41784_();
+  String dim=level.m_46472_().m_135782_().toString();
+  if(player.m_6144_()){
+   tag.m_128473_("CwsDim");
+   if(!outlet){
+    AbstractStoveBlockEntity be=((AbstractStoveBlock)block).getPrimaryBlockEntity(level,pos,state);
+    if(be!=null){be.getPersistentData().m_128473_("CwsX");save(be);}
+   }
+   say(player,outlet?"Selection cleared":"Hidden piping removed");return;
+  }
+  if(!dim.equals(tag.m_128461_("CwsDim"))||tag.m_128451_("CwsOutlet")== (outlet?1:0)){
+   put(tag,pos);tag.m_128359_("CwsDim",dim);tag.m_128405_("CwsOutlet",outlet?1:0);
+   say(player,outlet?"Select a stove or fireplace":"Select an outlet");return;
+  }
+  BlockPos first=read(tag);tag.m_128473_("CwsDim");
+  if(sq(first.m_123341_()-pos.m_123341_())+sq(first.m_123342_()-pos.m_123342_())+sq(first.m_123343_()-pos.m_123343_())>4096||!level.m_46805_(first)){
+   say(player,"Keep both ends loaded within 64 blocks");return;
+  }
+  BlockPos source=outlet?first:pos,end=outlet?pos:first;
+  BlockState src=level.m_8055_(source);
+  if(src.m_60734_() instanceof AbstractStoveBlock stove&&level.m_8055_(end).m_60734_() instanceof RoofChimneyBlock){
+   AbstractStoveBlockEntity be=stove.getPrimaryBlockEntity(level,source,src);
+   if(be!=null){put(be.getPersistentData(),end);save(be);say(player,"Hidden piping installed");return;}
+  }
+  say(player,"Select both ends again");
+ }
+ // Paint one connected row, never unrelated adjacent appliances or unloaded chunks.
+ static boolean same(BlockState a,BlockState b){
+  return a.m_60734_() instanceof ConnectedFireplaceBlock&&a.m_60734_()==b.m_60734_()&&a.m_61143_(AbstractStoveBlock.FACING)==b.m_61143_(AbstractStoveBlock.FACING);
+ }
+ static java.util.List<BlockPos> row(Level l,BlockPos origin){
+  java.util.List<BlockPos> list=new java.util.ArrayList<>();list.add(origin);
+  BlockState s=l.m_8055_(origin);
+  if(!(s.m_60734_() instanceof ConnectedFireplaceBlock))return list;
+  Direction d=(Direction)s.m_61143_(AbstractStoveBlock.FACING);
+  for(Direction side:new Direction[]{d.m_122427_(),d.m_122428_()}){
+   BlockPos p=origin;
+   for(int i=0;i<32;i++){
+    p=p.m_121945_(side);if(!l.m_46805_(p)||!same(s,l.m_8055_(p)))break;list.add(p);
+   }
+  }
+  return list;
+ }
+ static void paintHearths(Level l,BlockPos origin,boolean frame,String id){
+  for(BlockPos p:row(l,origin)){
+   if(frame){
+    Direction d=(Direction)l.m_8055_(p).m_61143_(AbstractStoveBlock.FACING);
+    if(!(l.m_8055_(p.m_121945_(d)).m_60734_() instanceof Surround))continue;
+   }
+   if(l.m_7702_(p) instanceof AbstractStoveBlockEntity be){
+    be.getPersistentData().m_128359_(frame?"FrameSkin":"BodySkin",id);save(be);
+   }
+  }
+ }
+ static void paintMantels(Level l,BlockPos origin,String id){
+  BlockState s=l.m_8055_(origin);if(!(s.m_60734_() instanceof MantelBlock))return;
+  boolean frame=MantelBlock.flag(s,MantelBlock.FRAME);
+  Direction d=MantelBlock.facing(s);
+  BlockPos support=origin.m_121945_(Direction.DOWN);
+  if(frame)support=support.m_121945_(d.m_122424_());
+  for(BlockPos h:row(l,support)){
+   BlockPos p=h.m_121945_(Direction.UP);if(frame)p=p.m_121945_(d);
+   if(l.m_46805_(p)&&l.m_8055_(p).m_60734_() instanceof MantelBlock&&l.m_7702_(p) instanceof MantelEntity be){
+    BlockState target=l.m_8055_(p);
+    if(MantelBlock.facing(target)==d&&MantelBlock.flag(target,MantelBlock.FRAME)==frame&&MantelBlock.flag(target,MantelBlock.TALL)==MantelBlock.flag(s,MantelBlock.TALL))be.setSkin(id);
+   }
+  }
+ }
+ public static void smoke(Level l,AbstractStoveBlockEntity be){
+  if(!(l instanceof ServerLevel server))return;
+  int stage=Smoke.stage(be);
+  if(stage==0||l.m_46467_()%Smoke.interval(stage)!=0)return;
+  CompoundTag tag=be.getPersistentData();if(!tag.m_128441_("CwsX"))return;
+  BlockPos p=read(tag);if(!l.m_46805_(p))return;
+  if(!(l.m_8055_(p).m_60734_() instanceof RoofChimneyBlock)){tag.m_128473_("CwsX");save(be);return;}
+  Smoke.server(server,p,stage);
+ }
+}

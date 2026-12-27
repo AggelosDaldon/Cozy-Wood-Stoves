@@ -1,0 +1,13 @@
+public final class MantelItem extends BlockItem{
+ public MantelItem(Block b,Item.Properties p){super(b,p);}
+ // Use the ordinary BlockItem placement path, but direct clicks on a
+ // supported fireplace to the cell immediately above it.
+ public InteractionResult m_6225_(UseOnContext ctx){
+  BlockPos pos=ctx.m_8083_();Level level=ctx.m_43725_();
+  if(MantelBlock.support(level.m_8055_(pos))&&ctx.m_43723_()!=null){
+   BlockHitResult hit=new BlockHitResult(new Vec3(pos.m_123341_()+.5,pos.m_123342_()+1,pos.m_123343_()+.5),Direction.UP,pos,false);
+   return super.m_6225_(new UseOnContext(ctx.m_43723_(),ctx.m_43724_(),hit));
+  }
+  return super.m_6225_(ctx);
+ }
+}
